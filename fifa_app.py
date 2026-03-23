@@ -64,7 +64,7 @@ def load_model_forest():
     if os.path.exists(filename_forest):
         loaded_forest = pickle.load(open(filename_forest, "rb"))
     else:
-        train_df = pd.read_csv("fifa_22.csv")
+        train_df = pd.read_csv("fifa_22.csv", low_memory=False)
         feature_cols = ["potential", "age", "league_level", "skill_moves", "preferred_foot",
                         "international_reputation", "pace", "shooting", "passing", "dribbling", "defending"]
         train_df = train_df.dropna(subset=feature_cols + ["value_eur_log"])
@@ -78,7 +78,7 @@ def load_model_forest():
 
 @st.cache_data
 def load_data():
-    data = pd.read_csv("fifa_22.csv")
+    data = pd.read_csv("fifa_22.csv", low_memory=False)
     data["year"] = 2022
     return data
 
@@ -94,7 +94,7 @@ model_forest = load_model_forest()
 ###################### Prediction
 
 
-new_data = pd.read_csv("fifa_22.csv")
+new_data = pd.read_csv("fifa_22.csv", low_memory=False)
 
 
 # Filter out variables needed for the prediction
@@ -196,8 +196,8 @@ with row2_col1:
                   line_color="#fb9f3a",
                   annotation_text=my_text, 
                   annotation_position="top right")
-    st.plotly_chart(fig, use_container_width=True)
-    
+    st.plotly_chart(fig, width='stretch')
+
     if st.button("Line graph description"):
         st.write("This chart displays the evolution of {} over time. The red line shows how his {} changed over time. The dashed orange line gives more context by visualizing the average score for {} for all players with the position {}.".format(player_top,number_line_data,number_line_data,position_line_data))
     else:
@@ -215,7 +215,7 @@ with row2_col2:
     fig = px.pie(pie_data, values='count', 
                  names='position',
                  color_discrete_sequence= px.colors.sequential.Plasma_r)
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width='stretch')
 
     if st.button("Pie chart description"):
         st.write("This pie chart displays the distribution of the positions in the dataset of FIFA players between 2015 and 2021.")
@@ -232,7 +232,7 @@ with row2_col3:
     
     fig = px.line_polar(polar, r="average", theta="position", color="skill", line_close=True,
                     color_discrete_sequence=px.colors.sequential.Plasma_r)
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width='stretch')
 
     if st.button("Polar chart description"):
         st.write("This polar chart displays the average score of all players for the cumulated years 2015-2021. It enables a comparison between the different skills - ppace, shooting, dribbling, defenfing, passing and potential -  as it visualizes the general level that players achieve in this skill.")
@@ -316,7 +316,7 @@ with tab1:
     
         # Put figure in col 1 
         row4_col1.subheader("Skills")
-        row4_col1.plotly_chart(fig2, use_container_width=True)
+        row4_col1.plotly_chart(fig2, width='stretch')
     
         # Display profile information in column 2
     
@@ -590,7 +590,7 @@ with tab2:
  
             # Put figure in col 1 
             row4_col1.subheader("Skills")
-            row4_col1.plotly_chart(fig2, use_container_width=True)
+            row4_col1.plotly_chart(fig2, width='stretch')
  
             # Display profile information in column 2
  
@@ -712,7 +712,7 @@ with tab3:
 
     
     # Put figure in tab3_col1
-    tab3_col1.plotly_chart(fig, use_container_width=True)
+    tab3_col1.plotly_chart(fig, width='stretch')
     
 
 # Let the user choose a potential replacement
@@ -811,7 +811,7 @@ with tab3:
      
                 # Put figure in col 1 
                 with tab3_col3:
-                    st.plotly_chart(fig, use_container_width=True)
+                    st.plotly_chart(fig, width='stretch')
             
             except:
                 pass
