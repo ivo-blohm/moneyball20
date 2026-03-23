@@ -10,14 +10,17 @@
 ###################### Overall setup
 
     
+import os
 import streamlit as st
 import pandas as pd
 import numpy as np
-import statsmodels.api as sm
 import plotly.express as px
 import matplotlib.pyplot as plt
+from matplotlib.patches import Rectangle, Circle
 import pickle
 import plotly.graph_objs as go
+from PIL import Image
+from sklearn.ensemble import RandomForestRegressor
 
 
 
@@ -37,29 +40,47 @@ st.write("⚽ This is the Moneyball App. In the first section below, there are v
 ###################### Define functions to load the data and model
 
 
+def draw_soccer_field(ax):
+    """Draw a simple soccer field using matplotlib patches."""
+    ax.set_facecolor('#4a7c3f')
+    # Field boundary
+    ax.add_patch(Rectangle((20, 18), 146, 232, fill=False, edgecolor='white', linewidth=2))
+    # Halfway line
+    ax.plot([20, 166], [135, 135], color='white', linewidth=1.5)
+    # Center circle
+    ax.add_patch(Circle((93, 135), 22, fill=False, edgecolor='white', linewidth=1.5))
+    # Top penalty area (attacking end)
+    ax.add_patch(Rectangle((60, 18), 66, 35, fill=False, edgecolor='white', linewidth=1.5))
+    # Bottom penalty area (GK end)
+    ax.add_patch(Rectangle((60, 215), 66, 35, fill=False, edgecolor='white', linewidth=1.5))
+    ax.set_xlim(10, 176)
+    ax.set_ylim(260, 10)
+    ax.axis('off')
 
-# Remove the comments if you wish to use a different machine learning technique.
-#@st.cache()
-#def load_model_OLS():
-#    filename_ols="fifa_ols_model.sav"
-#    loaded_ols = pickle.load(open(filename_ols,"rb"))
-#    return(loaded_ols)
 
-#@st.cache()
-#def load_model_tree():
-#    filename_tree="fifa_tree_opt_model.sav"
-#    loaded_tree = pickle.load(open(filename_tree,"rb"))
-#    return(loaded_tree)
-
-@st.cache(allow_output_mutation=True)
+@st.cache_resource
 def load_model_forest():
-    filename_forest="fifa_forest_opt_model.sav"
-    loaded_forest = pickle.load(open(filename_forest,"rb"))
-    return(loaded_forest)
+    filename_forest = "fifa_forest_opt_model.sav"
+    if os.path.exists(filename_forest):
+        loaded_forest = pickle.load(open(filename_forest, "rb"))
+    else:
+        train_df = pd.read_csv("fifa_22.csv")
+        feature_cols = ["potential", "age", "league_level", "skill_moves", "preferred_foot",
+                        "international_reputation", "pace", "shooting", "passing", "dribbling", "defending"]
+        train_df = train_df.dropna(subset=feature_cols + ["value_eur_log"])
+        X = pd.get_dummies(train_df[feature_cols], drop_first=True)
+        y = train_df["value_eur_log"]
+        loaded_forest = RandomForestRegressor(n_estimators=100, random_state=42, n_jobs=-1)
+        loaded_forest.fit(X, y)
+        pickle.dump(loaded_forest, open(filename_forest, "wb"))
+    return loaded_forest
 
+
+@st.cache_data
 def load_data():
-    data=pd.read_csv("fifa_15_21.csv")
-    return(data)
+    data = pd.read_csv("fifa_22.csv")
+    data["year"] = 2022
+    return data
 
 
 data = load_data()
@@ -80,7 +101,8 @@ new_data = pd.read_csv("fifa_22.csv")
     
         
 prediction_data = new_data[["potential","age","league_level","skill_moves","preferred_foot","international_reputation","pace","shooting","passing","dribbling","defending"]]
-prediction_data = pd.get_dummies(prediction_data,drop_first=True)
+prediction_data = pd.get_dummies(prediction_data, drop_first=True)
+prediction_data = prediction_data.fillna(0)
 
 # OLS work flow
 
@@ -158,7 +180,7 @@ with row2_col1:
 
     data_lineplot = data.loc[(data["short_name"]==player_top)]
         
-    data_lineplot_one_year = data_lineplot.loc[(data_lineplot["year"]==2021)]
+    data_lineplot_one_year = data_lineplot.loc[(data_lineplot["year"]==2022)]
         
     position_line_data = data_lineplot_one_year["position_0"].iloc[-1]
     number_line_data = variable_top
@@ -370,34 +392,25 @@ with tab1:
         
         
         
-        img = plt.imread("soccer_field.jpeg")
         fig, ax = plt.subplots()
-        ax.scatter(test_positions.x_position, test_positions.y_position, linewidth=5, color='#d8576b')
-    
-        ax.axis('off')
-        
-        # zip joins x and y coordinates in pairs
-        for x,y in zip(test_positions.x_position,test_positions.y_position):
-        
-            filtered_df = test_positions.loc[ (test_positions["x_position"] ==x) & (test_positions["y_position"] ==y),]
-            label = filtered_df["position_name"].iloc[-1,]
+        draw_soccer_field(ax)
+        ax.scatter(test_positions.x_position, test_positions.y_position, linewidth=5, color='#d8576b', zorder=5)
 
-            plt.annotate(label, # this is the text
-                         (x,y), # these are the coordinates to position the label
-                         textcoords="offset points", # how to position the text
-                         xytext=(0,10), # distance from text to points (x,y)
-                         ha='center') # horizontal alignment can be left, right or center
-        
-        ax.imshow(img)
-        
-        fig.savefig("field_with_positions.png")
-    
+        # zip joins x and y coordinates in pairs
+        for x,y in zip(test_positions.x_position, test_positions.y_position):
+            filtered_df = test_positions.loc[(test_positions["x_position"] == x) & (test_positions["y_position"] == y),]
+            label = filtered_df["position_name"].iloc[-1]
+            ax.annotate(label, (x, y),
+                        textcoords="offset points",
+                        xytext=(0, 10),
+                        ha='center',
+                        color='white',
+                        fontweight='bold',
+                        zorder=6)
+
         row4_col4.subheader("Player position")
-    
-        from PIL import Image
-        image = Image.open('field_with_positions.png')
-    
-        row4_col4.image(image)
+        row4_col4.pyplot(fig)
+        plt.close(fig)
 
     except IndexError:
         st.error('**No data available.** It looks like there is no data for {} for the year of {}. Try to change your selection.'.format(player,year), icon="🚨")           
@@ -501,10 +514,10 @@ with tab2:
                                       (new_data["potential"]>=potential_slider) &
                                       (new_data["club_contract_valid_until"]<=contract_slider),]
     
-        data_new_radar = data_new_radar.loc[(new_data["position_0"]==position) | 
-                                            (new_data["position_1"]==position) | 
-                                            (new_data["position_2"]==position) | 
-                                            (new_data["position_3"]==position),]
+        data_new_radar = data_new_radar.loc[(data_new_radar["position_0"]==position) |
+                                            (data_new_radar["position_1"]==position) |
+                                            (data_new_radar["position_2"]==position) |
+                                            (data_new_radar["position_3"]==position),]
     
         data_new_everyone = data_new_radar.copy()
     
@@ -532,7 +545,7 @@ with tab2:
         tab2_1_col1.subheader("Most undervalued player: {}".format(data_new_radar["short_name"].iloc[-1]))
 
 
-        tab2_1_col2.metric(label="Predicted Value", value=round(data_new_radar["predictions_forest"]), delta=round(x))   
+        tab2_1_col2.metric(label="Predicted Value", value=round(data_new_radar["predictions_forest"].iloc[-1]), delta=round(x))
 
         if st.checkbox("Show profile of {}".format(data_new_radar["short_name"].iloc[-1]), False):
             
@@ -629,33 +642,24 @@ with tab2:
         
         
         
-            img = plt.imread("soccer_field.jpeg")
             fig, ax = plt.subplots()
-            ax.scatter(prediction_positions.x_position, prediction_positions.y_position, linewidth=5, color='#d8576b')
-        
-            ax.axis('off')
-        
-            # zip joins x and y coordinates in pairs
-            for x,y in zip(prediction_positions.x_position,prediction_positions.y_position):
-        
-                filtered_df = prediction_positions.loc[ (prediction_positions["x_position"] ==x) & (prediction_positions["y_position"] ==y),]
-                label = filtered_df["position_name"].iloc[-1,]
+            draw_soccer_field(ax)
+            ax.scatter(prediction_positions.x_position, prediction_positions.y_position, linewidth=5, color='#d8576b', zorder=5)
 
-                plt.annotate(label, # this is the text
-                             (x,y), # these are the coordinates to position the label
-                             textcoords="offset points", # how to position the text
-                             xytext=(0,10), # distance from text to points (x,y)
-                             ha='center') # horizontal alignment can be left, right or center
-        
-            ax.imshow(img)
-        
-            fig.savefig("field_with_positions_prediction.png")
-    
+            for x, y in zip(prediction_positions.x_position, prediction_positions.y_position):
+                filtered_df = prediction_positions.loc[(prediction_positions["x_position"] == x) & (prediction_positions["y_position"] == y),]
+                label = filtered_df["position_name"].iloc[-1]
+                ax.annotate(label, (x, y),
+                            textcoords="offset points",
+                            xytext=(0, 10),
+                            ha='center',
+                            color='white',
+                            fontweight='bold',
+                            zorder=6)
+
             row4_col4.subheader("Position")
-    
-            image = Image.open('field_with_positions_prediction.png')
-    
-            row4_col4.image(image)
+            row4_col4.pyplot(fig)
+            plt.close(fig)
     
     
     
